@@ -156,7 +156,7 @@ function run_version_test {
   # lowest major.minor version we still test, per product
   local MIN_VERSION
   if [ "$PRODUCT" == "Kong Enterprise" ]; then
-    MIN_VERSION="3.4"
+    MIN_VERSION="3.10"
   else
     MIN_VERSION="3.9"
   fi
