@@ -35,6 +35,11 @@ jobs:
             env: TEST_SCRIPT="assets/ci/pongo_run_ee.test.sh"
 
     steps:
+    - name: Harden the runner (Audit all outbound calls)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      with:
+        egress-policy: audit
+
     - name: Checkout source code
       uses: actions/checkout@v3
 
@@ -50,11 +55,21 @@ jobs:
         echo "~/.local/bin/" >> $GITHUB_PATH
         echo ${{ matrix.env }} >> $GITHUB_ENV
 
+    - name: Generate Kong token
+      id: app-token-kong
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ vars.KONG_PONGO_GH_APP_CLIENT_ID }}
+        private-key: ${{ secrets.KONG_PONGO_GH_APP_PRIVATE_KEY }}
+        owner: Kong
+        repositories: kong-ee
+        permission-contents: read
+
     - name: Pongo test suite
       env:
         DOCKER_USERNAME: ${{ secrets.GHA_DOCKERHUB_PULL_USER }}
         DOCKER_PASSWORD: ${{ secrets.GHA_KONG_ORG_DOCKERHUB_PUBLIC_TOKEN }}
-        GITHUB_TOKEN: ${{ secrets.GHA_KONG_BOT_READ_TOKEN }}
+        GITHUB_TOKEN: ${{ steps.app-token-kong.outputs.token }}
 
       run: |
        assets/ci/run.sh --suite "Pongo test suite" $TEST_SCRIPT
@@ -66,6 +81,11 @@ jobs:
       PONGO_CONTAINER_RUNTIME: podman
 
     steps:
+    - name: Harden the runner (Audit all outbound calls)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      with:
+        egress-policy: audit
+
     - name: Checkout source code
       uses: actions/checkout@v3
 
