@@ -1490,6 +1490,14 @@ function main {
 
     do_prerun_script
 
+    # Match Kong's database to the started containers; 'bin/busted' reads KONG_TEST_*.
+    local db_env=()
+    if ! array_contains KONG_DEPS_START "postgres"; then
+      local kong_db=off
+      array_contains KONG_DEPS_START "cassandra" && kong_db=cassandra
+      db_env=( KONG_DATABASE="$kong_db" KONG_TEST_DATABASE="$kong_db" )
+    fi
+
     compose_env_args \
       KONG_LICENSE_DATA \
       KONG_TEST_DONT_CLEAN \
@@ -1498,7 +1506,8 @@ function main {
       https_proxy \
       no_proxy \
       ftp_proxy \
-      PONGO_CLIENT_VERSION="$PONGO_VERSION"
+      PONGO_CLIENT_VERSION="$PONGO_VERSION" \
+      ${db_env[@]+"${db_env[@]}"}
 
     # shellcheck disable=SC2086 # COMPOSE_RUN_ARGS must be word-split
     compose run --rm $COMPOSE_RUN_ARGS \
