@@ -1,0 +1,142 @@
+name: Review reminder
+
+# Comments on open PRs that have had no response yet, like the reminder bot in
+# GoogleCloudPlatform/magic-modules. A PR gets a comment once it has waited 3
+# weekdays since it was opened or marked ready for review, without a review or
+# a comment from anyone but its author and bots, and again every 5 weekdays
+# while that stays true. Weekdays are counted by UTC date.
+#
+# The comment mentions the PR's requested reviewers. When there are none, or
+# the PR has waited 5 weekdays or more, it also mentions the users in the
+# REVIEW_REMINDER_REVIEWERS repository variable, if that is set (logins
+# separated by spaces or commas).
+#
+# Drafts, locked PRs, PRs opened by bots, and PRs labeled
+# 'disable-review-reminders' or 'DO NOT MERGE' are skipped.
+
+on:
+  schedule:
+  - cron: '23 1 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Only list the comments in the log, do not post them.'
+        required: false
+        default: true
+        type: boolean
+
+# the job asks for the one permission it needs
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    name: Remind reviewers
+    # forks have nobody to remind
+    if: github.repository == 'Kong/kong-pongo'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # to comment on PRs
+      pull-requests: write
+
+    steps:
+    - name: Comment on PRs waiting for review
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        DRY_RUN: ${{ inputs.dry-run || false }}
+        REVIEWERS: ${{ vars.REVIEW_REMINDER_REVIEWERS }}
+      run: |
+        set -euo pipefail
+
+        marker='<!-- review-reminder -->'
+
+        # the requested reviewers of each open PR, by PR number. These come from
+        # the REST API: in GraphQL a requested team fails the whole query for a
+        # token that cannot read the org's teams, and this token cannot. The
+        # $org in it is a jq variable.
+        # shellcheck disable=SC2016
+        requested=$(gh api "repos/$GH_REPO/pulls?state=open&per_page=100" --paginate \
+          | jq -s --arg org "${GH_REPO%/*}" '
+              add // []
+              | map({key: (.number | tostring), value:
+                  ([.requested_reviewers[]? | select(.type != "Bot") | .login]
+                   + [.requested_teams[]? | $org + "/" + .slug])})
+              | from_entries')
+
+        # the open PRs, 50 per page, with what the checks below need; the
+        # $names in it are GraphQL variables
+        # shellcheck disable=SC2016
+        query='
+          query($owner: String!, $repo: String!, $endCursor: String) {
+            repository(owner: $owner, name: $repo) {
+              pullRequests(states: OPEN, first: 50, after: $endCursor) {
+                pageInfo { hasNextPage endCursor }
+                nodes {
+                  number isDraft locked createdAt
+                  author { __typename login }
+                  labels(first: 50) { nodes { name } }
+                  reviews(first: 50) { nodes { author { __typename login } } }
+                  comments(last: 50) { nodes { author { __typename login } createdAt body } }
+                  timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) {
+                    nodes { ... on ReadyForReviewEvent { createdAt } }
+                  }
+                }
+              }
+            }
+          }'
+
+        # prints "<number><tab><comment>" for each PR that gets a reminder
+        # now; the $names in it are jq variables
+        # shellcheck disable=SC2016
+        program='
+          # days since 1970-01-01 (a Thursday), by UTC date
+          def day: fromdate / 86400 | floor;
+          def weekday: (. + 3) % 7 < 5;
+          # weekdays after day $from, up to and including day $to; a $from on
+          # a weekend counts from the Monday after it, as in magic-modules
+          def weekdays($from; $to):
+            [range($from + 1; $to + 1) | select(weekday)] | length
+            | if $from | weekday then . else [. - 1, 0] | max end;
+
+          ($now / 86400 | floor) as $today
+          | [$reviewers | splits("[ ,]+") | ltrimstr("@") | select(. != "")] as $extra
+          | .data.repository.pullRequests.nodes[]
+          | (.author.login // "") as $author
+          | select(.isDraft or .locked or .author.__typename == "Bot" | not)
+          | select(any(.labels.nodes[].name; . == "disable-review-reminders" or . == "DO NOT MERGE") | not)
+          # no more reminders once someone else has reviewed or commented
+          | select(all(.reviews.nodes[], .comments.nodes[]; .author.__typename == "Bot" or .author.login == $author))
+          | ([.createdAt, .timelineItems.nodes[].createdAt] | max) as $since
+          | weekdays($since | day; $today) as $waited
+          | ([.comments.nodes[] | select(.author.__typename == "Bot" and .createdAt > $since and (.body | contains($marker))) | .createdAt | day] | max) as $last
+          | select($waited >= 3 and ($last == null or weekdays($last; $today) >= 5))
+          | ($requested[.number | tostring] // []) as $named
+          | ($named + (if $named == [] or $waited >= 5 then $extra else [] end)
+             | map(select(ascii_downcase != ($author | ascii_downcase)) | "@" + .)
+             | unique_by(ascii_downcase)) as $mentions
+          | (if $waited < 5 then "\($waited) weekdays" elif $waited < 10 then "1 week" else "\($waited / 5 | floor) weeks" end) as $for
+          | [.number, ($mentions + ["This PR has been waiting for review for \($for). Please take a look! Use the label `disable-review-reminders` to disable these notifications."] | join(" "))]
+          | @tsv'
+
+        reminders=$(gh api graphql --paginate -f owner="${GH_REPO%/*}" -f repo="${GH_REPO#*/}" -f query="$query" \
+          | jq -r --argjson now "$(date +%s)" --argjson requested "$requested" \
+              --arg reviewers "$REVIEWERS" --arg marker "$marker" "$program")
+
+        if [[ -z "$reminders" ]]; then
+          echo "no PR needs a reminder today"
+          exit 0
+        fi
+
+        while IFS=$'\t' read -r number text; do
+          if [[ "$DRY_RUN" == "true" ]]; then
+            echo "dry run, not posted to #$number: $text"
+          else
+            gh api "repos/$GH_REPO/issues/$number/comments" -f body="$text"$'\n\n'"$marker" > /dev/null
+            echo "commented on #$number: $text"
+          fi
+        done <<< "$reminders"
