@@ -32,6 +32,24 @@
 
 ---
 
+## 2.31.0 released 17-Dec-2026
+
+* Fix: `--no-postgres` now sets `KONG_DATABASE` and `KONG_TEST_DATABASE` to
+  `off`. Kong defaults to Postgres, so `spec.helpers` failed to connect when
+  Pongo started no Postgres container.
+  [#873](https://github.com/Kong/kong-pongo/pull/873)
+* Chore: CI uses a GitHub App token instead of a personal token.
+  [#853](https://github.com/Kong/kong-pongo/pull/853)
+* Chore: CI only tests Kong Enterprise 3.10 and later.
+  [#867](https://github.com/Kong/kong-pongo/pull/867)
+* Chore: harden the GitHub workflows (StepSecurity).
+  [#868](https://github.com/Kong/kong-pongo/pull/868)
+* Feat: Kong Enterprise 3.4.3.29, 3.4.3.30, 3.10.0.16, 3.10.0.18 - 3.10.0.23,
+  3.12.0.9, 3.12.0.11, 3.12.0.12, 3.13.0.8, 3.13.0.10 - 3.13.0.15, 3.14.0.9 -
+  3.14.0.11, 3.14.0.14 - 3.14.0.21, 3.15.0.1, 3.15.0.2, 3.15.0.4 - 3.15.0.11,
+  3.16.0.1, 3.16.0.2, 3.16.0.4, 3.16.0.5
+* Feat: Kong open source 3.9.3, 3.9.4, 3.9.5
+
 ## 2.30.0 released 22-Oct-2026
 
 * Fix: make health checks work without kill for grpcbin.
