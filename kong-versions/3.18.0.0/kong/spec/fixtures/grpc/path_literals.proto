@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package pathliterals;
+
+import "google/api/annotations.proto";
+
+service Vault {
+  rpc AdminSecret(Req) returns (Resp) {
+    option (google.api.http) = {
+      get: "/v1/admin.users/{id}"
+    };
+  }
+
+  rpc Versioned(Req) returns (Resp) {
+    option (google.api.http) = {
+      get: "/v1/files/{name=docs/*.txt}"
+    };
+  }
+
+  rpc Plus(Req) returns (Resp) {
+    option (google.api.http) = {
+      get: "/v1/a+b/{id}"
+    };
+  }
+}
+
+message Req {
+  string id = 1;
+  string name = 2;
+}
+
+message Resp {
+  string reply = 1;
+}

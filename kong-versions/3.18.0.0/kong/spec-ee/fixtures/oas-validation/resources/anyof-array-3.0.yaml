@@ -1,0 +1,32 @@
+openapi: "3.0.3"
+info:
+  title: anyOf array query regression for OAS 3.0
+  version: 1.0.0
+paths:
+  /finding:
+    get:
+      parameters:
+        - name: wa
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+            nullable: true
+      responses:
+        '200':
+          description: ok
+  /required:
+    get:
+      parameters:
+        - name: wa
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+            nullable: true
+      responses:
+        '200':
+          description: ok

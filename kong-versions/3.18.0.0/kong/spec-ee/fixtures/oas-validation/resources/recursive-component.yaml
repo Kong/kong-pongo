@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info:
+  title: Recursive component regression
+  version: 1.0.0
+paths:
+  /finding:
+    get:
+      parameters:
+        - name: use_case
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/UC'
+        - name: text
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: sort
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/FindingSort'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+  /recursive-param:
+    get:
+      parameters:
+        - name: tree
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/TreeNode'
+      responses:
+        '200':
+          description: ok
+          content: {}
+components:
+  schemas:
+    UC:
+      type: string
+      enum:
+        - ase
+        - tprm
+    FindingSort:
+      type: string
+      enum:
+        - name
+        - created_at
+    TreeNode:
+      type: object
+      properties:
+        id:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/TreeNode'

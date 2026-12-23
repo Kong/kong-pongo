@@ -1,0 +1,153 @@
+openapi: 3.1.0
+info:
+  title: anyOf array query/header regression
+  version: 1.0.0
+paths:
+  /required:
+    get:
+      parameters:
+        - name: wreq
+          in: query
+          required: true
+          schema:
+            anyOf:
+              - type: array
+                items:
+                  type: string
+              - type: 'null'
+      responses:
+        '200':
+          description: ok
+  /object:
+    get:
+      parameters:
+        - name: filter
+          in: query
+          style: form
+          explode: false
+          schema:
+            oneOf:
+              - type: object
+                properties:
+                  n:
+                    type: string
+                    enum: [a]
+              - type: 'null'
+      responses:
+        '200':
+          description: ok
+  /object-explode:
+    get:
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          schema:
+            anyOf:
+              - type: object
+                properties:
+                  n:
+                    type: string
+                    enum: [a]
+              - type: 'null'
+      responses:
+        '200':
+          description: ok
+  /object-type-array:
+    get:
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          schema:
+            type: [object, 'null']
+            properties:
+              n:
+                type: string
+                enum: [a]
+      responses:
+        '200':
+          description: ok
+  /finding:
+    get:
+      parameters:
+        - name: wa
+          in: query
+          schema:
+            anyOf:
+              - type: array
+                items:
+                  $ref: '#/components/schemas/WS'
+              - type: 'null'
+        - name: wb
+          in: query
+          schema:
+            anyOf:
+              - $ref: '#/components/schemas/Arr'
+              - type: 'null'
+        - name: wt
+          in: query
+          schema:
+            type: [array, 'null']
+            items:
+              type: string
+        - name: arr
+          in: query
+          schema:
+            type: array
+            items:
+              type: string
+        - name: mixed
+          in: query
+          schema:
+            anyOf:
+              - type: integer
+              - type: array
+                items:
+                  type: integer
+        - name: untyped
+          in: query
+          schema:
+            anyOf:
+              - type: array
+                items:
+                  type: integer
+              - enum: [all]
+        - name: constrained
+          in: query
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Arr'
+              - minItems: 1
+        - name: workflow_assignee
+          in: query
+          required: false
+          schema:
+            anyOf:
+              - type: array
+                items:
+                  type: string
+                uniqueItems: true
+              - type: 'null'
+        - name: X-Wa
+          in: header
+          schema:
+            anyOf:
+              - type: array
+                items:
+                  type: string
+              - type: 'null'
+      responses:
+        '200':
+          description: ok
+components:
+  schemas:
+    WS:
+      type: string
+      enum:
+        - open
+        - in_progress
+    Arr:
+      type: array
+      items:
+        type: string

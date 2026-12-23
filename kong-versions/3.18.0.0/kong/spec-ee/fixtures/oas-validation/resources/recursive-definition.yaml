@@ -1,0 +1,44 @@
+swagger: "2.0"
+info:
+  title: Recursive definition regression
+  version: 1.0.0
+
+paths:
+  /finding:
+    get:
+      parameters:
+        - name: use_case
+          in: query
+          required: false
+          type: array
+          collectionFormat: csv
+          items:
+            $ref: "#/definitions/UC"
+        - name: text
+          in: query
+          required: false
+          type: string
+      responses:
+        '200':
+          description: OK
+          schema:
+            type: object
+            properties:
+              ok:
+                type: boolean
+
+definitions:
+  UC:
+    type: string
+    enum:
+      - ase
+      - tprm
+  TreeNode:
+    type: object
+    properties:
+      id:
+        type: string
+      children:
+        type: array
+        items:
+          $ref: "#/definitions/TreeNode"
